@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2027학년도 신입생 수강신청</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 "Malgun Gothic","Noto Sans KR",sans-serif;color:#333;background:#fff}
+.top{background:linear-gradient(#f7f7f7,#e6e8ea);padding:12px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-bottom:1px solid #ddd}
+.logo{width:46px;height:46px;border-radius:50%;background:#1f3a7a;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;border:3px solid #8fa3d1}
+.top b{font-size:22px;color:#1f3a7a}.top span{font-size:20px;color:#444;border-left:1px solid #ccc;padding-left:14px}
+.menu{background:#3d4350;display:flex;overflow-x:auto}.menu a{color:#fff;font-weight:700;padding:16px 22px;cursor:pointer;white-space:nowrap;font-size:16px}.menu a.on,.menu a:hover{background:#2b303a}
+.wrap{padding:22px 28px;max-width:1100px}h2{font-size:24px;margin:6px 0 14px;padding-bottom:12px;border-bottom:1px solid #ddd}h2:before{content:"› ";color:#999}
+.btn{background:#5b9bd0;color:#fff;border:0;padding:7px 16px;cursor:pointer;font:inherit;border-radius:2px}.btn:hover{background:#4a88bd}.btn:disabled{background:#c5c9cd;cursor:not-allowed}
+.btn.d{background:#4a62a8}.btn.r{background:#c0504d}
+table{border-collapse:collapse;width:100%;background:#fff}th,td{border:1px solid #ddd;padding:9px 6px;text-align:center}th{background:#f3f3f3;font-weight:400;color:#555}
+.tw{overflow-x:auto}.note{color:#666;margin:10px 0}.hl{background:#fffbe0}.ok{color:#1a7f3c;font-weight:700}.no{color:#c0392b;font-weight:700}
+.box{background:#f7f9fc;border:1px solid #d6dde8;padding:14px 18px;margin:12px 0}
+.login{max-width:520px;margin:70px auto;text-align:center;padding:0 16px}.login h1{color:#1f3a7a;font-size:28px}.login input{font:inherit;padding:11px;width:100%;margin:14px 0;border:1px solid #bbb}
+.toast{position:fixed;left:50%;top:80px;transform:translateX(-50%);background:#222;color:#fff;padding:14px 24px;border-radius:4px;z-index:9;max-width:90%;text-align:center}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:8}.modal>div{background:#fff;padding:26px;max-width:420px;width:92%;text-align:center}
+.modal .btn{font-size:30px;padding:10px 18px;margin:6px}
+@media(max-width:600px){.wrap{padding:14px}.top span{font-size:16px;border:0;padding:0}}
+</style></head><body><div id="app"></div><div id="t"></div>
+<script>
+const $=s=>document.querySelector(s),A=$('#app');
+let id=localStorage.pid,nm=localStorage.pname,tab='apply',S=null,pw=sessionStorage.adm,tm;
+const api=async(u,b,h)=>{try{const r=await fetch(u,{method:b?'POST':'GET',headers:{'content-type':'application/json',...h},body:b?JSON.stringify(b):undefined});return{...await r.json(),_ok:r.ok}}catch(e){return{error:'서버에 연결할 수 없습니다.',_ok:false}}};
+const toast=m=>{$('#t').innerHTML=`<div class=toast>${m}</div>`;clearTimeout(tm);tm=setTimeout(()=>$('#t').innerHTML='',3500)};
+const hdr=(adm)=>`<div class=top><div class=logo>입</div><b>신입대학교</b><span>2027학년도 ${adm?'수강신청 관리':'신입생 수강신청'}</span>${!adm&&nm?`<span style="margin-left:auto;font-size:15px;border:0">${nm} 님</span>`:''}</div>`;
+const menu=(items,cur)=>`<div class=menu>${items.map(([k,l])=>`<a class="${k==cur?'on':''}" onclick="go('${k}')">${l}</a>`).join('')}</div>`;
+const SM={ready:'신청 시작 전',open:'신청 진행중',closed:'신청 종료'};
+function route(){location.hash=='#admin'?adminView():main()}window.onhashchange=route;
+function go(k){tab=k;draw()}
+
+/* ---------- 참가자 ---------- */
+function main(){if(!id)return loginView();poll()}
+function loginView(){A.innerHTML=hdr()+`<div class=login><h1>2027학년도 신입생 수강신청</h1><p>나의 첫 번째 수강신청을 시작해 보세요!</p><input id=n placeholder="참가자 이름" maxlength=20 onkeydown="event.key=='Enter'&&join()"><button class="btn d" style="width:100%;padding:12px" onclick="join()">다음</button></div>`}
+async function join(){const n=$('#n').value.trim();if(!n)return toast('이름을 입력해 주세요.');const r=await api('/api/join',{name:n});if(!r.id)return toast(r.error);id=r.id;nm=n;localStorage.pid=id;localStorage.pname=nm;main()}
+async function poll(){if(location.hash=='#admin')return;const r=await api('/api/state?id='+id);if(r.depts){S=r;if(!r.me){localStorage.clear();id=nm='';return loginView()}draw()}setTimeout(poll,1500)}
+async function apply(d){const r=await api('/api/apply',{id,dept:d});if(r.ok)toast('수강신청이 접수되었습니다. 결과를 확인 중입니다…');else toast(r.error)}
+async function rps(c){await api('/api/rps',{id,choice:c})}
+function draw(){
+ if(!S||location.hash=='#admin')return;const m=S.me,e=A.querySelector('.modal');
+ let h=hdr()+menu([['guide','수강안내'],['apply','희망수업'],['hist','신청내역'],['res','반편성결과']],tab)+'<div class=wrap>';
+ if(tab=='guide')h+=`<h2>수강안내</h2><div class=box>· 총 정원 ${S.cap}명 / 학과 선택은 1회<br>· 신청 버튼을 누른 순서대로 정원이 배정되며, 마감된 학과는 신청할 수 없습니다.<br>· 같은 시각에 신청해 정원을 초과하면 가위바위보(동점 시 무작위 추첨)로 순서를 정합니다.<br>· 수강신청 종료 후 반 편성 결과를 확인할 수 있습니다.</div>`;
+ if(tab=='apply'){h+=`<h2>희망수업</h2><div class=note>◎ 현재 상태: <b>${SM[S.state]}</b> · 전체 신청 ${S.total} / ${S.cap}명</div><div class=tw><table><tr><th>학과명</th><th>모집 정원</th><th>신청 인원</th><th>남은 자리</th><th>신청 상태</th><th>신청</th></tr>`+S.depts.map(d=>`<tr class="${m.dept==d.name&&m.status=='ok'?'hl':''}"><td><b>${d.name}</b></td><td>${d.cap}</td><td>${d.count}</td><td>${d.left}</td><td class="${d.left?'ok':'no'}">${d.left?'신청 가능':'마감'}</td><td><button class=btn ${d.open&&m.status!='ok'&&m.status!='pending'&&m.status!='rps'?'':'disabled'} onclick="apply('${d.name}')">신청</button></td></tr>`).join('')+'</table></div>';
+  if(m.status=='ok')h+=`<div class=box><b class=ok>수강신청이 완료되었습니다!</b><br>${m.dept} 수강신청에 성공했습니다.</div>`;
+  if(m.status=='pending')h+=`<div class=box>${m.dept} 신청 접수 중… (같은 시각 신청자 확인)</div>`;
+  if(m.status=='rejected')h+=`<div class=box><b class=no>${m.dept} 신청이 반영되지 않았습니다.</b><br>남아 있는 다른 학과를 선택해 주세요.${S.state=='closed'?' (수강신청이 종료되었습니다)':''}</div>`;}
+ if(tab=='hist'){h+=`<h2>신청내역</h2><div class=tw><table><tr><th>이름</th><th>학과</th><th>신청 시간</th><th>상태</th></tr>`+(m.dept?`<tr><td>${m.name}</td><td>${m.dept}</td><td>${m.ts?new Date(m.ts).toLocaleTimeString('ko-KR',{hour12:false})+'.'+String(m.ts%1000).padStart(3,0):'-'}</td><td>${{ok:'<span class=ok>신청 완료</span>',pending:'접수 중',rps:'가위바위보',rejected:'<span class=no>미배정</span>'}[m.status]||'-'}</td></tr>`:'<tr><td colspan=4>조회를 하지 않았거나 조회된 데이터가 없습니다.</td></tr>')+'</table></div>'}
+ if(tab=='res'){h+=`<h2>반편성결과</h2>`+(S.result?resTable(S.result):'<div class=box>아직 반 편성 결과가 없습니다. 수강신청 종료 후 진행자가 반 편성을 실행하면 이곳에 표시됩니다.</div>')+(m.cls?`<p class=ok>${m.name} 님은 ${m.cls}반입니다.</p>`:'')}
+ h+='</div>';
+ if(m.status=='rps'){const sub=!!m.rps;h+=`<div class=modal><div><h3>✊✌️✋ 가위바위보</h3><p>${m.dept}에 같은 시각 신청한 참가자가 있어 가위바위보로 순서를 정합니다.</p>${sub?`<p>선택 완료! 상대방(${S.peers?.s||0}/${S.peers?.c||0}명 제출)을 기다리는 중…</p>`:`<button class=btn onclick="rps('S')">✌️</button><button class=btn onclick="rps('R')">✊</button><button class=btn onclick="rps('P')">✋</button><p>가위 · 바위 · 보 중 하나를 선택하세요</p>`}</div></div>`}
+ if(A.dataset.k!==h){A.dataset.k=h;A.innerHTML=h}}
+function resTable(r){return `<div class=tw><table><tr><th>반</th><th>두뇌학과</th><th>체력학과</th><th>예능학과</th><th>감성학과</th><th>인원</th></tr>`+[1,2,3,4].map(c=>{const g=r.filter(x=>x.cls==c),w=d=>g.filter(x=>x.dept==d).map(x=>x.name).join(', ')||'-';return`<tr><td><b>${c}반</b></td>${['두뇌학과','체력학과','예능학과','감성학과'].map(d=>`<td>${w(d)}</td>`).join('')}<td>${g.length}명</td></tr>`}).join('')+'</table></div>'}
+
+/* ---------- 관리자 (#admin) ---------- */
+let at;
+function adminView(){clearTimeout(at);if(!pw){A.innerHTML=hdr(1)+`<div class=login><h1>관리자 로그인</h1><input id=pw type=password placeholder="관리자 비밀번호" onkeydown="event.key=='Enter'&&alogin()"><button class="btn d" style="width:100%;padding:12px" onclick="alogin()">로그인</button></div>`;return}adm()}
+function alogin(){pw=$('#pw').value;sessionStorage.adm=pw;adm()}
+async function ac(a,b,conf){if(conf&&!confirm(conf))return;const r=await api('/api/admin/'+a,b||{},{'x-admin':pw});if(r.error)toast(r.error);adm(r)}
+async function adm(r){clearTimeout(at);if(location.hash!='#admin')return;r=r&&r.rows?r:await api('/api/admin/o',{},{'x-admin':pw});
+ if(r.error){pw='';sessionStorage.adm='';toast(r.error);return adminView()}
+ if(document.activeElement.tagName=='SELECT'||document.activeElement.tagName=='INPUT'){at=setTimeout(adm,3000);return}
+ const opt=(v)=>`<option value="">학과 변경…</option>`+r.depts.map(d=>`<option ${d.name==v?'selected':''}>${d.name}</option>`).join('');
+ A.innerHTML=hdr(1)+`<div class=wrap><h2>관리자 화면</h2><div class=box>상태: <b>${SM[r.state]}</b> · 전체 신청 <b>${r.total}/${r.cap}</b>명<br><br>
+ <button class=btn onclick="ac('state',{state:'open'})">수강신청 시작</button> <button class=btn onclick="ac('state',{state:'closed'})">수강신청 종료</button> <button class=btn onclick="ac('force',{})">가위바위보 강제 진행</button> <button class="btn d" onclick="ac('assign',{})">${r.assigned?'반 재추첨':'최종 반 편성 실행'}</button> <button class="btn r" onclick="ac('reset',{},'모든 참가자와 신청 정보가 삭제됩니다. 초기화할까요?')">수강신청 초기화</button> <a href="#" onclick="location.hash='';return false" style="margin-left:10px">참가자 화면</a></div>
+ <h3>학과별 신청 현황</h3><div class=tw><table><tr><th>학과</th><th>정원</th><th>신청</th><th>남은 자리</th><th>상태</th></tr>${r.depts.map(d=>`<tr><td>${d.name}</td><td>${d.cap}</td><td>${d.count}</td><td>${d.left}</td><td class="${d.left?'ok':'no'}">${d.left?'신청 가능':'마감'}</td></tr>`).join('')}</table></div>
+ <h3>참가자별 신청 정보</h3><div class=tw><table><tr><th>이름</th><th>학과</th><th>신청 시간</th><th>상태</th><th>반</th><th>수정</th></tr>${r.rows.map(x=>`<tr><td>${x.name}</td><td>${x.dept||'-'}</td><td>${x.ts?new Date(x.ts).toLocaleTimeString('ko-KR',{hour12:false})+'.'+String(x.ts%1000).padStart(3,0):'-'}</td><td>${x.status}${x.rps?' ('+x.rps+')':''}</td><td>${x.cls||'-'}</td><td><select onchange="ac('edit',{id:'${x.id}',dept:this.value})">${opt(x.dept)}</select> <button class=btn onclick="ac('edit',{id:'${x.id}',clear:1})">신청취소</button> <button class="btn r" onclick="ac('edit',{id:'${x.id}',del:1},'삭제할까요?')">삭제</button></td></tr>`).join('')||'<tr><td colspan=6>참가자가 없습니다.</td></tr>'}</table></div>
+ ${r.assigned?`<h3>반 편성 결과</h3>${resTable(r.rows.filter(x=>x.cls))}`:''}</div>`;at=setTimeout(adm,3000)}
+route();
+</script></body></html>
