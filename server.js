@@ -13,7 +13,7 @@ create table if not exists dept(name text primary key, cap int, ord int);
 create table if not exists p(id text primary key, name text, dept text, ts int, status text default 'none', rps text, cls int, created int);
 create table if not exists kv(k text primary key, v text);`);
 if (!db.prepare('select 1 from dept').get())
-  [['두뇌학과', 4], ['체력학과', 4], ['예능학과', 4], ['감성학과', 5]].forEach((d, i) =>
+  [['두뇌학과', 5], ['체력학과', 4], ['예능학과', 4], ['공감학과', 4]].forEach((d, i) =>
     db.prepare('insert into dept values(?,?,?)').run(d[0], d[1], i));
 const kvGet = (k, d) => db.prepare('select v from kv where k=?').get(k)?.v ?? d;
 const kvSet = (k, v) => db.prepare('insert or replace into kv values(?,?)').run(k, String(v));
@@ -125,7 +125,7 @@ http.createServer(async (req, res) => {
     // 참가자 상태 조회
     const me = db.prepare('select id,name,dept,ts,status,rps,cls from p where id=?').get(url.searchParams.get('id') || '') || null;
     const peers = me?.status === 'rps' ? db.prepare("select count(*) c, sum(rps is not null) s from p where status='rps' and dept=? and ts/?=?/?").get(me.dept, BUCKET, me.ts, BUCKET) : null;
-    const result = assigned ? db.prepare("select name,dept,cls from p where cls is not null order by cls, (select ord from dept where name=p.dept)").all() : null;
+    const result = state === 'closed' ? db.prepare("select name,dept from p where status='ok' order by ts").all() : null;
     out(200, { state, assigned, depts, total, cap, me, peers, result });
   } catch (e) { console.error(e); send(res, 500, { error: '서버 오류: ' + e.message }); }
 }).listen(PORT, () => console.log('수강신청 서버 실행: http://localhost:' + PORT));
